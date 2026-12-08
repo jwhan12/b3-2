@@ -12,6 +12,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+API_BASE_URL = "https://copa.codyssey.kr/v1"
+
+
 class DraftError(Exception):
     """사용자가 터미널에서 확인할 수 있는 오류."""
 
@@ -26,7 +29,7 @@ def load_env():
     except (OSError, UnicodeError) as exc:
         raise DraftError("main.py 옆 .env 파일을 읽을 수 없습니다.") from exc
     for number, raw in enumerate(lines, 1):
-        entry = re.match(r"^\s*(?:export\s+)?(OPENAI_API_KEY|OPENAI_BASE_URL|OPENAI_MODEL)\s*=(.*)$", raw)
+        entry = re.match(r"^\s*(?:export\s+)?(OPENAI_API_KEY|OPENAI_MODEL)\s*=(.*)$", raw)
         if not entry:
             continue
         name, value = entry.groups()
@@ -100,14 +103,15 @@ def request_draft(args, changes, key):
     }
     if args.model != "gpt-5-mini":
         payload["temperature"] = args.temperature
-    base_url = os.environ.get("OPENAI_BASE_URL", "").strip().rstrip("/")
-    base_url = base_url or "https://example.invalid/v1"
-    request = Request(
-        f"{base_url}/chat/completions",
-        data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-    )
-    print("[INFO] OpenAI API 요청 1회", file=sys.stderr)
+    try:
+        request = Request(
+            f"{API_BASE_URL}/chat/completions",
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        )
+    except ValueError as exc:
+        raise DraftError("코디세이 API 요청을 생성할 수 없습니다.") from exc
+    print("[INFO] 코디세이 API 요청 1회", file=sys.stderr)
     try:
         with urlopen(request, timeout=60) as response:
             choice = json.load(response)["choices"][0]
@@ -118,13 +122,13 @@ def request_draft(args, changes, key):
         reasons = {400: "모델·옵션 또는 입력 크기 확인", 401: "API 키 인증 실패",
                    403: "접근 권한 확인", 404: "모델 이름 또는 접근 권한 확인",
                    429: "요청 한도 또는 API 잔액 확인"}
-        raise DraftError(f"OpenAI HTTP {exc.code}: {reasons.get(exc.code, exc.reason)}") from exc
+        raise DraftError(f"코디세이 HTTP {exc.code}: {reasons.get(exc.code, exc.reason)}") from exc
     except (URLError, OSError, http.client.HTTPException) as exc:
-        raise DraftError(f"OpenAI 네트워크 오류: {exc}") from exc
+        raise DraftError(f"코디세이 네트워크 오류: {exc}") from exc
     except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise DraftError("OpenAI 응답의 JSON 또는 메시지 형식을 확인할 수 없습니다.") from exc
+        raise DraftError("코디세이 응답의 JSON 또는 메시지 형식을 확인할 수 없습니다.") from exc
     if not isinstance(draft, dict):
-        raise DraftError("OpenAI 응답에 초안 객체가 없습니다.")
+        raise DraftError("코디세이 응답에 초안 객체가 없습니다.")
     return draft
 
 
