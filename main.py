@@ -16,6 +16,26 @@ class DraftError(Exception):
     """사용자가 터미널에서 확인할 수 있는 오류."""
 
 
+def load_env():
+    """스크립트 옆 설정을 읽되 기존 환경변수는 유지한다."""
+    path = Path(__file__).resolve().with_name(".env")
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return
+    except (OSError, UnicodeError) as exc:
+        raise DraftError("main.py 옆 .env 파일을 읽을 수 없습니다.") from exc
+    for number, raw in enumerate(lines, 1):
+        entry = re.match(r"^\s*(?:export\s+)?(OPENAI_API_KEY|OPENAI_BASE_URL|OPENAI_MODEL)\s*=(.*)$", raw)
+        if not entry:
+            continue
+        name, value = entry.groups()
+        parsed = re.fullmatch(r"\s*(?:'([^']*)'|\"([^\"]*)\"|([^#\s'\"]*))\s*(?:#.*)?", value)
+        if not parsed:
+            raise DraftError(f".env {number}번째 줄의 설정 형식을 확인하세요.")
+        os.environ.setdefault(name, next(part for part in parsed.groups() if part is not None))
+
+
 def git(*args):
     result = subprocess.run(
         ["git", "-c", "core.quotePath=false", *args],
@@ -144,7 +164,7 @@ def render(command, draft):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Git 변경 사항으로 한국어 커밋·PR 초안을 생성합니다.")
     parser.add_argument("command", choices=["commit", "pr"], nargs="?", help="생략하면 두 초안을 함께 생성")
-    parser.add_argument("--model", default="gpt-4o-mini", help="OpenAI 모델 (기본 gpt-4o-mini)")
+    parser.add_argument("--model", help="호출할 모델 (OPENAI_MODEL 설정, 없으면 gpt-4o-mini)")
     parser.add_argument("--temperature", type=float, default=0.2, help="표현 다양성 (0~2, 기본 0.2)")
     parser.add_argument("--max-tokens", type=int, default=1200, help="응답 토큰 상한 (기본 1200)")
     parser.add_argument("--safe-mode", action="store_true", help="전송할 API 키 패턴과 이메일 마스킹")
@@ -156,9 +176,11 @@ def main(argv=None):
         if not changes:
             print("변경 사항이 없습니다.")
             return 0
+        load_env()
+        args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
         key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not key:
-            raise DraftError("OPENAI_API_KEY 환경변수를 설정하세요.")
+            raise DraftError("main.py 옆 .env 또는 환경변수에 OPENAI_API_KEY를 설정하세요.")
         if args.safe_mode:
             changes = {name: mask(value) for name, value in changes.items()}
         print("[INFO] 변경 파일 목록\n" + changes["status"].rstrip("\n"), file=sys.stderr)

@@ -4,32 +4,33 @@
 
 ## 설치 및 첫 실행
 
-Python 3.10 이상, Git, OpenAI API 키가 필요하다. Python 표준 라이브러리만 사용하므로 패키지 설치 단계는 없다. 아래 예시는 macOS 또는 Linux의 저장소 루트에서 실행한다.
+Python 3.10 이상, Git, 코디세이 API 키가 필요하다. Python 표준 라이브러리만 사용하므로 패키지 설치 단계는 없다. 아래 예시는 macOS 또는 Linux에서 실행한다.
+
+`main.py`와 같은 폴더의 `.env`에 다음 설정을 한 번 저장한다. 이미 키를 저장했다면 기존 키를 유지하고 주소와 모델만 추가한다. 실제 키가 들어 있는 `.env`는 Git에서 제외되어 있다.
+
+```dotenv
+OPENAI_API_KEY='여기에_발급받은_키_입력'
+OPENAI_BASE_URL=주소
+OPENAI_MODEL=gpt-5-mini
+```
+
+이후 저장소 루트에서 다음 명령으로 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
 
 ```sh
-python3 --version
-git --version
-export OPENAI_API_KEY='여기에_발급받은_키_입력'
 python3 main.py --safe-mode
 ```
 
-키는 현재 셸의 환경변수로 설정한다. 공유 터미널에서는 셸 기록에 키가 남지 않도록 비밀 관리 도구에서 주입한다. 다른 저장소를 요약할 때는 해당 저장소 루트로 이동한 뒤 이 프로젝트의 `main.py`를 절대 경로로 실행한다.
+다른 저장소를 요약할 때는 해당 저장소 루트로 이동한 뒤 이 프로젝트의 `main.py`를 절대 경로로 실행한다. 이때도 실행한 폴더가 아닌 `main.py` 옆의 `.env`를 읽는다.
 
-### 코디세이 API 사용
+### 설정 우선순위와 API 주소
 
-코디세이에서 발급받은 키는 코디세이 API 주소와 함께 사용한다. 아래 주소는 사설 IP이므로 교육장 네트워크 또는 해당 서버에 접근 가능한 VPN 연결이 필요하다.
+모델 선택은 `--model` → 기존 환경변수 `OPENAI_MODEL` → `.env` → 기본값 `gpt-4o-mini` 순서다. 키와 주소도 기존 환경변수가 `.env`보다 우선한다. 이전 터미널 설정이 남아 있다면 `unset OPENAI_API_KEY OPENAI_BASE_URL OPENAI_MODEL`로 해제한 뒤 `.env` 설정을 사용할 수 있다. `.env`가 없어도 환경변수만으로 실행할 수 있다.
 
-프로그램은 `.env`를 자동으로 읽지 않는다. 저장소 루트의 신뢰할 수 있는 `.env`에 `OPENAI_API_KEY='발급받은_키'`를 저장했다면, 실행할 터미널에서 다음 명령으로 환경변수를 불러온다. `source`는 파일을 셸 명령으로 실행하므로 직접 작성한 설정 파일에만 사용한다.
+`.env`는 위 세 설정의 `이름=값` 형식을 지원한다. 작은따옴표·큰따옴표, 빈 줄, `#` 주석과 선택적인 `export` 접두사를 사용할 수 있다. 셸 명령 실행, 변수 치환과 이스케이프 처리는 하지 않는다.
 
-```sh
-set -a
-source .env
-set +a
-export OPENAI_BASE_URL='https://example.invalid/v1'
-python3 main.py --model gpt-5-mini --safe-mode
-```
+`OPENAI_BASE_URL`에는 `/v1`까지 입력한다. 프로그램이 `/chat/completions`를 붙이며 끝의 `/`는 제거한다. 위 설정의 최종 요청 주소는 `https://example.invalid/v1/chat/completions`이며 키는 `Authorization: Bearer` 헤더로 전달한다. 주소는 사설 IP이므로 교육장 네트워크 또는 해당 서버에 접근 가능한 VPN 연결이 필요하다.
 
-`OPENAI_BASE_URL`에는 `/v1`까지 입력한다. 프로그램이 `/chat/completions`를 붙이며 끝의 `/`는 제거한다. 변수를 설정하지 않거나 비워 두면 기본 주소 `https://example.invalid/v1`을 사용한다. 공식 OpenAI API로 돌아가려면 `unset OPENAI_BASE_URL`을 실행하고 공식 OpenAI 키를 설정한다.
+공식 OpenAI API를 사용하려면 `.env`의 키를 공식 OpenAI 키로, 주소를 `https://example.invalid/v1`로, 모델을 사용할 수 있는 모델로 변경한다. 주소 설정이 없거나 비어 있으면 공식 OpenAI 주소를 사용한다.
 
 ## 명령과 옵션
 
@@ -37,13 +38,13 @@ python3 main.py --model gpt-5-mini --safe-mode
 python3 main.py                            # 변경 요약 + 커밋 + PR
 python3 main.py commit --safe-mode         # 커밋 메시지
 python3 main.py pr --temperature 0.3       # PR 제목과 본문
-python3 main.py pr --model gpt-4o-mini --max-tokens 1600
+python3 main.py pr --model gpt-5-mini --max-tokens 1600
 python3 main.py --help
 ```
 
 | 옵션 | 기본값 | 효과 |
 |---|---|---|
-| `--model` | `gpt-4o-mini` | 호출할 모델. Chat Completions와 JSON 객체 출력을 지원하는 모델을 선택한다. 코디세이 예시는 `gpt-5-mini`를 사용한다. |
+| `--model` | `OPENAI_MODEL`, 없으면 `gpt-4o-mini` | 호출할 모델. Chat Completions와 JSON 객체 출력을 지원하는 모델을 선택한다. 코디세이 예시는 `gpt-5-mini`를 사용한다. |
 | `--temperature` | `0.2` | 0~2 범위에서 낮을수록 표현이 일관되고 높을수록 표현이 다양해진다. `gpt-5-mini`에서는 이 옵션을 요청에 보내지 않는다. |
 | `--max-tokens` | `1200` | 응답 토큰 상한. 여러 초안을 함께 만들 때 값이 작으면 응답이 중간에 끝날 수 있다. |
 | `--safe-mode` | 꺼짐 | 파일 경로와 diff에서 이메일, OpenAI 키 패턴, API 키·액세스 토큰 대입 패턴을 마스킹한다. |
@@ -79,7 +80,7 @@ python3 main.py --help
 ## 입력과 결과 검토
 
 1. `git status --porcelain=v1`으로 변경 파일과 상태를 읽고, `git diff --cached`와 `git diff`로 스테이징한 변경과 작업 트리 변경을 각각 수집한다. 미추적 파일은 경로만 포함한다. 생성 범위에는 아직 스테이징하지 않은 변경도 포함되므로 커밋 전에 실제 스테이징 내용과 맞는지 확인한다.
-2. 변경이 있으면 상태 목록과 두 diff를 OpenAI에 전송한다. 시스템 프롬프트에는 필요한 출력 필드, 제목 길이, 근거가 부족한 배경 처리, 테스트 절차 작성 규칙을 지정한다. 입력할 코드와 파일명을 먼저 검토한다. 안전 모드도 임의 형식의 비밀이나 개인정보까지 모두 식별하지는 못한다.
+2. 변경이 있으면 상태 목록과 두 diff를 설정된 API 서버에 전송한다. 시스템 프롬프트에는 필요한 출력 필드, 제목 길이, 근거가 부족한 배경 처리, 테스트 절차 작성 규칙을 지정한다. 입력할 코드와 파일명을 먼저 검토한다. 안전 모드도 임의 형식의 비밀이나 개인정보까지 모두 식별하지는 못한다.
 3. 응답 JSON에서 제목 줄바꿈을 정리하고 커밋 제목을 최대 72자, PR 제목을 최대 80자로 제한한다. 커밋 제목은 50자 이내를 권장한다. PR 섹션마다 불릿이 있는지 확인한 뒤 출력한다. 변경 이유의 정확성과 제안된 테스트 절차를 검토하고 실제로 수행한 테스트 결과를 직접 반영한다.
 4. 한 번 실행하면 최대 한 번 요청한다. 변경이 없으면 키 없이도 `변경 사항이 없습니다.`를 출력하고 종료한다. 입력 diff가 클수록 비용이 늘 수 있다. 같은 변경으로 커밋과 PR이 모두 필요하면 기본 명령을 사용한다.
 
@@ -88,7 +89,7 @@ python3 main.py --help
 | 메시지 | 확인할 사항 |
 |---|---|
 | Git 저장소 루트에서 실행하라는 안내 | 요약할 프로젝트의 `.git`이 있는 디렉토리로 이동한다. |
-| `OPENAI_API_KEY` 설정 안내 또는 HTTP 401 | 실행 중인 셸의 환경변수와 키 유효성을 확인한다. |
+| `OPENAI_API_KEY` 설정 안내 또는 HTTP 401 | `main.py` 옆 `.env`, 우선 적용되는 환경변수와 키 유효성을 확인한다. |
 | HTTP 400 / 404 | 모델 이름, 지원 옵션, 입력 크기, 모델 접근 권한을 확인한다. |
 | HTTP 429 / 네트워크 오류 | 사용 한도·잔액 또는 네트워크 연결을 확인한다. |
 | 응답 한도 도달 / 초안 형식 오류 | 출력 한도를 높이거나 지원 모델을 확인한 뒤 다시 실행한다. |
