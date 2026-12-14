@@ -121,6 +121,15 @@ def request_draft(args, changes, key):
         "배열 항목에는 불릿 기호를 붙이지 않는다. 다음 필드별 지시를 적용한다.\n"
         + "\n".join(fields)
     )
+    if args.command == "pr":
+        prompt += (
+            "\npr_title, why, what, how_to_test를 정확히 이 이름으로 하나의 최상위 JSON 객체에 넣는다. "
+            "pr_title은 공백 이외의 문자가 있는 문자열이어야 한다. "
+            "다음 예시는 구조를 보여준다. 실제 값은 제공된 Git 자료에 근거해 작성한다.\n"
+            '{"pr_title":"공백 검색어 검사 수정","why":["공백만 입력해도 빈 검색어 검사를 통과할 수 있었다."],'
+            '"what":["검색어의 앞뒤 공백을 제거한 뒤 검사한다."],'
+            '"how_to_test":["공백만 입력하면 빈 검색어 안내가 표시되는지 확인한다."]}'
+        )
     payload = {
         "model": args.model,
         "max_completion_tokens": args.max_tokens,
