@@ -1,0 +1,16 @@
+"""CLI 공통 오류와 민감정보 마스킹."""
+
+import re
+
+
+class DraftError(Exception):
+    """사용자가 터미널에서 확인할 수 있는 오류."""
+
+
+def mask(text):
+    text = re.sub(r"sk-[A-Za-z0-9_-]{12,}", "[API_KEY]", text)
+    text = re.sub(
+        r"""(?i)(\b(?:[\w-]*api[_-]?key|access[_-]?token)\b["']?\s*[:=]\s*["']?)[^\s"',;#}]+""",
+        r"\1[API_KEY]", text,
+    )
+    return re.sub(r"[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL]", text)
