@@ -80,6 +80,24 @@ FIELDS = {
 }
 
 
+def http_error_detail(error, key):
+    """서버의 오류 필드만 읽고 비밀을 제거해 한 줄로 반환한다."""
+    try:
+        body = json.loads(error.read(8192))
+    except (ValueError, OSError, http.client.HTTPException):
+        return ""
+    if not isinstance(body, dict) or not isinstance(body.get("error"), dict):
+        return ""
+    details = []
+    for field in ("message", "code"):
+        value = body["error"].get(field)
+        if isinstance(value, str) and value.strip():
+            if key:
+                value = value.replace(key, "[API_KEY]")
+            details.append(f"{field}=" + " ".join(mask(value).split()))
+    return " (" + "; ".join(details) + ")" if details else ""
+
+
 def request_draft(args, changes, key):
     fields = FIELDS.values() if args.command is None else [FIELDS[args.command]]
     prompt = (
@@ -95,7 +113,6 @@ def request_draft(args, changes, key):
     payload = {
         "model": args.model,
         "max_completion_tokens": args.max_tokens,
-        "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": prompt},
             {"role": "user", "content": json.dumps(changes, ensure_ascii=False)},
@@ -122,7 +139,10 @@ def request_draft(args, changes, key):
         reasons = {400: "모델·옵션 또는 입력 크기 확인", 401: "API 키 인증 실패",
                    403: "접근 권한 확인", 404: "모델 이름 또는 접근 권한 확인",
                    429: "요청 한도 또는 API 잔액 확인"}
-        raise DraftError(f"코디세이 HTTP {exc.code}: {reasons.get(exc.code, exc.reason)}") from exc
+        detail = http_error_detail(exc, key)
+        raise DraftError(
+            f"코디세이 HTTP {exc.code}: {reasons.get(exc.code, exc.reason)}{detail}"
+        ) from exc
     except (URLError, OSError, http.client.HTTPException) as exc:
         raise DraftError(f"코디세이 네트워크 오류: {exc}") from exc
     except (ValueError, KeyError, IndexError, TypeError) as exc:
