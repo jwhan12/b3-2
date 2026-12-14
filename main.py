@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 
 API_BASE_URL = "https://copa.codyssey.kr/v1"
+DEFAULT_MODEL = "gpt-5.4-mini"
 COMMIT_BULLET_LIMIT = 100
 
 
@@ -94,8 +95,8 @@ FIELDS = {
 }
 
 
-def http_error_detail(error, key):
-    """서버의 오류 필드만 읽고 비밀을 제거해 한 줄로 반환한다."""
+def http_error_detail(error):
+    """서버 응답에서 표시할 오류 필드만 추출한다."""
     try:
         body = json.loads(error.read(8192))
     except (ValueError, OSError, http.client.HTTPException):
@@ -106,9 +107,7 @@ def http_error_detail(error, key):
     for field in ("message", "code"):
         value = body["error"].get(field)
         if isinstance(value, str) and value.strip():
-            if key:
-                value = value.replace(key, "[API_KEY]")
-            details.append(f"{field}=" + " ".join(mask(value).split()))
+            details.append(f"{field}={value}")
     return " (" + "; ".join(details) + ")" if details else ""
 
 
@@ -130,7 +129,7 @@ def request_draft(args, changes, key):
             {"role": "user", "content": json.dumps(changes, ensure_ascii=False)},
         ],
     }
-    if args.model != "gpt-5-mini":
+    if args.model not in {"gpt-5-mini", "gpt-5.4-mini"}:
         payload["temperature"] = args.temperature
     try:
         request = Request(
@@ -160,10 +159,11 @@ def request_draft(args, changes, key):
         reasons = {400: "모델·옵션 또는 입력 크기 확인", 401: "API 키 인증 실패",
                    403: "접근 권한 확인", 404: "모델 이름 또는 접근 권한 확인",
                    429: "요청 한도 또는 API 잔액 확인"}
-        detail = http_error_detail(exc, key)
-        raise DraftError(
-            f"코디세이 HTTP {exc.code}: {reasons.get(exc.code, exc.reason)}{detail}"
-        ) from exc
+        reason = reasons.get(exc.code, exc.reason)
+        message = f"코디세이 HTTP {exc.code} (model={args.model}): {reason}{http_error_detail(exc)}"
+        if key:
+            message = message.replace(key, "[API_KEY]")
+        raise DraftError(" ".join(mask(message).split())) from exc
     except (URLError, OSError, http.client.HTTPException) as exc:
         raise DraftError(f"코디세이 네트워크 오류: {exc}") from exc
     except (ValueError, KeyError, IndexError, TypeError) as exc:
@@ -229,7 +229,7 @@ def render(command, draft):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Git 변경 사항으로 한국어 커밋·PR 초안을 생성합니다.")
     parser.add_argument("command", choices=["commit", "pr"], nargs="?", help="생략하면 두 초안을 함께 생성")
-    parser.add_argument("--model", help="호출할 모델 (OPENAI_MODEL 설정, 없으면 gpt-4o-mini)")
+    parser.add_argument("--model", help=f"호출할 모델 (OPENAI_MODEL 설정, 없으면 {DEFAULT_MODEL})")
     parser.add_argument("--temperature", type=float, default=0.2, help="표현 다양성 (0~2, 기본 0.2)")
     parser.add_argument("--max-tokens", type=int, default=1200, help="응답 토큰 상한 (기본 1200)")
     parser.add_argument("--safe-mode", action="store_true", help="전송할 API 키 패턴과 이메일 마스킹")
@@ -242,7 +242,7 @@ def main(argv=None):
             print("변경 사항이 없습니다.")
             return 0
         load_env()
-        args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
+        args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
         key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not key:
             raise DraftError("main.py 옆 .env 또는 환경변수에 OPENAI_API_KEY를 설정하세요.")

@@ -10,7 +10,7 @@ Python 3.10 이상, Git, 코디세이 API 키가 필요하다. Python 표준 라
 
 ```dotenv
 OPENAI_API_KEY='발급받은_키'
-OPENAI_MODEL=gpt-5-mini
+OPENAI_MODEL=gpt-5.4-mini
 ```
 
 이후 저장소 루트에서 다음 명령으로 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
@@ -19,11 +19,9 @@ OPENAI_MODEL=gpt-5-mini
 python3 main.py --safe-mode
 ```
 
-다른 저장소를 요약할 때는 해당 저장소 루트로 이동한 뒤 이 프로젝트의 `main.py`를 절대 경로로 실행한다. 이때도 실행한 폴더가 아닌 `main.py` 옆의 `.env`를 읽는다.
-
 ### 설정 우선순위와 API 주소
 
-모델 선택은 `--model` → 기존 환경변수 `OPENAI_MODEL` → `.env` → 기본값 `gpt-4o-mini` 순서다. 키도 기존 환경변수가 `.env`보다 우선한다. 이전 터미널 설정이 남아 있다면 `unset OPENAI_API_KEY OPENAI_MODEL`로 해제한 뒤 `.env` 설정을 사용할 수 있다. `.env`가 없어도 환경변수만으로 실행할 수 있다.
+모델 선택은 `--model` → 기존 환경변수 `OPENAI_MODEL` → `.env` → 기본값 `gpt-5.4-mini` 순서다. 키도 기존 환경변수가 `.env`보다 우선한다. `.env`가 없어도 환경변수만으로 실행할 수 있다.
 
 `.env`는 위 두 설정의 `이름=값` 형식을 지원한다. 작은따옴표·큰따옴표, 빈 줄, `#` 주석과 선택적인 `export` 접두사를 사용할 수 있다. 셸 명령 실행, 변수 치환과 이스케이프 처리는 하지 않는다.
 
@@ -34,16 +32,16 @@ API 주소는 `https://copa.codyssey.kr/v1`로 고정되어 있으며, 항상 `h
 ```sh
 python3 main.py                            # 변경 요약 + 커밋 + PR
 python3 main.py commit --safe-mode         # 커밋 메시지
-python3 main.py pr --temperature 0.3       # PR 제목과 본문
-python3 main.py pr --model gpt-5-mini --max-tokens 1600
+python3 main.py pr                         # PR 제목과 본문
+python3 main.py pr --model gpt-5.4-mini --max-tokens 1600
 python3 main.py --help
 ```
 
 | 옵션 | 기본값 | 효과 |
 |---|---|---|
-| `--model` | `OPENAI_MODEL`, 없으면 `gpt-4o-mini` | 호출할 모델. Chat Completions를 지원하고 프롬프트에 따라 JSON 객체를 반환할 수 있는 모델을 선택한다. 코디세이 예시는 `gpt-5-mini`를 사용한다. |
-| `--temperature` | `0.2` | 0~2 범위에서 낮을수록 표현이 일관되고 높을수록 표현이 다양해진다. `gpt-5-mini`에서는 이 옵션을 요청에 보내지 않는다. |
-| `--max-tokens` | `1200` | 한 요청에서 생성할 수 있는 토큰 수의 상한이다. 실제 사용량은 응답마다 달라지며, 상한에 도달해 초안이 중간에 끝나면 오류를 표시한다. |
+| `--model` | `OPENAI_MODEL`, 없으면 `gpt-5.4-mini` | 호출할 모델. Chat Completions를 지원하고 프롬프트에 따라 JSON 객체를 반환할 수 있는 모델을 선택한다. |
+| `--temperature` | `0.2` | 0~2 범위에서 생성 문구의 다양성을 조절한다. 코디세이에서 `gpt-5.4-mini`의 지원 여부가 확인되지 않아 값을 직접 지정해도 요청에서 생략한다. 기존 `gpt-5-mini`에서도 생략한다. |
+| `--max-tokens` | `1200` | 출력과 추론에 사용할 토큰 수의 합계 상한을 `max_completion_tokens`로 전송한다. 상한에 도달해 초안이 중간에 끝나면 오류를 표시한다. |
 | `--safe-mode` | 꺼짐 | 파일 경로와 diff에서 이메일, OpenAI 키 패턴, API 키·액세스 토큰 대입 패턴을 마스킹한다. |
 
 ## 명령별 출력
@@ -54,7 +52,7 @@ python3 main.py --help
 
 ## 출력 예시
 
-아래는 `search.py`에서 공백 검색어를 거부하도록 수정한 경우의 통합 출력 예시다. 구분 표시와 초안은 표준 출력(stdout)에 쓴다.
+아래는 `search.py`에서 공백 검색어를 거부하도록 수정한 경우의 통합 출력 예시다.
 
 ```text
 --- 변경 요약 ---
@@ -79,17 +77,6 @@ python3 main.py --help
 - 공백만 입력해 검색하면 빈 검색어 안내가 표시되는지 확인한다.
 - 일반 검색어를 입력해 기존처럼 검색되는지 확인한다.
 ```
-
-변경 파일 목록, 요청 로그, 오류는 표준 오류(stderr)에 쓴다. 응답에 `usage`가 있으면 입력(`prompt_tokens`), 출력(`completion_tokens`), 전체(`total_tokens`) 토큰 수도 여기에 표시한다. 사용량이 없는 응답도 초안은 그대로 출력한다. 아래 숫자는 예시다.
-
-```text
-[INFO] 변경 파일 목록
- M search.py
-[INFO] 코디세이 API 요청 1회
-[INFO] 토큰 사용량: 입력 320, 출력 145, 전체 465
-```
-
-`python3 main.py commit > commit.txt`로 실행하면 구분 표시와 커밋 초안만 파일에 저장되고 로그는 터미널에 표시된다.
 
 ## 입력과 결과 검토
 
