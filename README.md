@@ -1,10 +1,12 @@
 # b3-2 · 내가 고친 코드 설명을 AI가 대신 써주는 도우미
 
-현재 Git 작업 내용을 바탕으로 복사해서 쓸 수 있는 한국어 커밋 메시지와 PR 초안을 만든다. 인자 없이 실행하면 변경 요약과 두 초안을 한 번에 받는다.
+현재 Git 변경 사항을 바탕으로 `commit`은 한국어 커밋 메시지를, `pr`은 PR 제목과 본문 초안을 생성한다.
 
 ## 설치 및 첫 실행
 
 Python 3.10 이상, Git, 코디세이 API 키가 필요하다. Python 표준 라이브러리만 사용하므로 패키지 설치 단계는 없다. 아래 예시는 macOS 또는 Linux에서 실행한다.
+
+도구를 다른 폴더로 복사해 실행할 때는 `main.py`와 함께 `git_changes.py`, `api_client.py`, `draft.py`, `common.py`를 같은 폴더에 둔다.
 
 `main.py`와 같은 폴더의 `.env`에 다음 설정을 한 번 저장한다. 이미 키를 저장했다면 기존 키를 유지하고 모델만 추가한다. 실제 키가 들어 있는 `.env`는 Git에서 제외되어 있다.
 
@@ -13,10 +15,12 @@ OPENAI_API_KEY='발급받은_키'
 OPENAI_MODEL=gpt-5.4-mini
 ```
 
-이후 저장소 루트에서 다음 명령으로 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
+이후 변경 사항이 있는 저장소 루트에서 아래 세 명령 중 필요한 하나를 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
 
 ```sh
-python3 main.py --safe-mode
+python3 main.py commit --safe-mode
+python3 main.py pr
+python3 main.py pr --model gpt-5.4-mini --max-tokens 1600
 ```
 
 ### 설정 우선순위와 API 주소
@@ -27,15 +31,7 @@ python3 main.py --safe-mode
 
 API 주소는 `https://copa.codyssey.kr/v1`로 고정되어 있으며, 항상 `https://copa.codyssey.kr/v1/chat/completions`로 요청한다. 키는 `Authorization: Bearer` 헤더로 전달한다. `.env`나 기존 환경변수에 `OPENAI_BASE_URL`이 남아 있어도 무시한다.
 
-## 명령과 옵션
-
-```sh
-python3 main.py                            # 변경 요약 + 커밋 + PR
-python3 main.py commit --safe-mode         # 커밋 메시지
-python3 main.py pr                         # PR 제목과 본문
-python3 main.py pr --model gpt-5.4-mini --max-tokens 1600
-python3 main.py --help
-```
+## 명령 옵션
 
 | 옵션 | 기본값 | 효과 |
 |---|---|---|
@@ -46,23 +42,25 @@ python3 main.py --help
 
 ## 명령별 출력
 
-- `python3 main.py commit`은 `--- Commit Message ---` 아래에 한 줄 제목(50자 이내 권장, 최대 72자)과 핵심 변경 불릿 1~2개를 출력한다. 한 불릿은 `- `, 공백, 파일명까지 포함해 최대 100자다. 파일명을 언급할 때는 실제 변경 파일명을 사용하며, 테스트 절차·실행 명령·코드 예제·긴 배경 설명은 제외하도록 요청한다.
-- `python3 main.py pr`은 `--- PR Title ---` 아래에 한 줄 제목(최대 80자)을, `--- PR Body ---` 아래에 `## Why`, `## What`, `## How to Test`를 순서대로 출력한다. 각 섹션에는 비어 있지 않은 불릿이 하나 이상 들어간다. 테스트 방법은 Git 상태와 diff에 근거해 작성하며, 실행 명령의 근거가 없으면 확인할 동작과 기대 결과를 제시한다.
-- `python3 main.py`는 변경 요약, 커밋 메시지, PR 초안을 한 번의 생성 요청으로 받아 구분해 출력한다. 변경이 없으면 세 명령 모두 API를 호출하지 않는다.
+- `commit`은 `--- Commit Message ---` 아래에 한 줄 제목(50자 이내 권장, 최대 72자)과 핵심 변경 불릿 1~2개를 출력한다. 한 불릿은 `- `, 공백, 파일명까지 포함해 최대 100자다. 파일명을 언급할 때는 실제 변경 파일명을 사용하며, 테스트 절차·실행 명령·코드 예제·긴 배경 설명은 제외하도록 요청한다.
+- `pr`은 `--- PR Title ---` 아래에 한 줄 제목(최대 80자)을, `--- PR Body ---` 아래에 `## Why`, `## What`, `## How to Test`를 순서대로 출력한다. 각 섹션에는 비어 있지 않은 불릿이 하나 이상 들어간다. 테스트 방법은 Git 상태와 diff에 근거해 작성하며, 실행 명령의 근거가 없으면 확인할 동작과 기대 결과를 제시한다.
 
 ## 출력 예시
 
-아래는 `search.py`에서 공백 검색어를 거부하도록 수정한 경우의 통합 출력 예시다.
+아래는 `search.py`에서 공백 검색어를 거부하도록 수정한 경우의 명령별 출력 예시다.
+
+### 커밋 메시지
 
 ```text
---- 변경 요약 ---
-검색어가 공백뿐인 경우에도 빈 입력으로 처리한다.
-
 --- Commit Message ---
 검색 전 공백으로만 구성된 입력 거부
 
 - `search.py`에서 검색어의 앞뒤 공백을 제거한 뒤 빈 값을 검사한다.
+```
 
+### PR 초안
+
+```text
 --- PR Title ---
 공백 검색어의 유효성 검사 수정
 
