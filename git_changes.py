@@ -1,12 +1,12 @@
 """Git 작업 트리의 변경 사항을 수집한다."""
 
-import subprocess
+import subprocess  # Python 프로그램 안에서 다른 프로그램을 실행
 from pathlib import Path
 
 from common import DraftError
 
 
-def git(*args):
+def git(*args):  # 사용자가 수정한 코드를 Git 명령으로 실행하고 결과를 문자열로 반환
     result = subprocess.run(
         ["git", "-c", "core.quotePath=false", *args],
         capture_output=True, encoding="utf-8", errors="replace",

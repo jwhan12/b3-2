@@ -35,7 +35,7 @@ def load_env():
         os.environ.setdefault(name, next(part for part in parsed.groups() if part is not None))
 
 
-def main(argv=None):
+def main(argv=None):  # CLI 인자 분석
     parser = argparse.ArgumentParser(description="Git 변경 사항으로 한국어 커밋·PR 초안을 생성합니다.")
     parser.add_argument("command", choices=["commit", "pr"], help="생성할 초안 종류")
     parser.add_argument("--model", help=f"호출할 모델 (OPENAI_MODEL 설정, 없으면 {DEFAULT_MODEL})")
@@ -52,7 +52,7 @@ def main(argv=None):
             return 0
         load_env()
         args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
-        key = os.environ.get("OPENAI_API_KEY", "").strip()
+        key = os.environ.get("OPENAI_API_KEY", "").strip()  # 환경변수에 저장된값 가져옴
         if not key:
             raise DraftError("main.py 옆 .env 또는 환경변수에 OPENAI_API_KEY를 설정하세요.")
         if args.safe_mode:
