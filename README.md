@@ -15,11 +15,23 @@ OPENAI_API_KEY='발급받은_키'
 OPENAI_MODEL=gpt-5.4-mini
 ```
 
-이후 변경 사항이 있는 저장소 루트에서 아래 세 명령 중 필요한 하나를 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
+이후 변경 사항이 있는 저장소 루트에서 커밋 메시지나 PR 초안에 해당하는 명령을 실행한다. 새 터미널에서도 `source`나 `export` 명령 없이 실행할 수 있다.
+
+```sh
+python3 main.py commit
+python3 main.py pr
+```
+
+마스킹은 기본으로 꺼져 있다. 파일 경로와 diff에 포함된 이메일이나 API 키 패턴을 AI에 보내기 전에 가리려면 두 명령 모두에 `--safe-mode`를 붙일 수 있다.
 
 ```sh
 python3 main.py commit --safe-mode
-python3 main.py pr
+python3 main.py pr --safe-mode
+```
+
+PR 초안을 생성할 때 모델과 최대 토큰 수를 지정하는 예시는 다음과 같다.
+
+```sh
 python3 main.py pr --model gpt-5.4-mini --max-tokens 1600
 ```
 
