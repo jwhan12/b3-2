@@ -47,15 +47,15 @@ def main(argv=None):  # CLI 인자 분석
         parser.error("--temperature는 0~2, --max-tokens는 양의 정수여야 합니다.")
     try:
         changes = collect_changes()
-        if not changes:
+        if not changes:  # 변경 사항 없을 경우
             print("변경 사항이 없습니다.")
             return 0
-        load_env()
-        args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
-        key = os.environ.get("OPENAI_API_KEY", "").strip()  # 환경변수에 저장된값 가져옴
+        load_env()  # .env 파일 읽기
+        args.model = args.model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL  # 사용할 AI 모델 결정
+        key = os.environ.get("OPENAI_API_KEY", "").strip()  # 환경변수에 저장된 API 키
         if not key:
             raise DraftError("main.py 옆 .env 또는 환경변수에 OPENAI_API_KEY를 설정하세요.")
-        if args.safe_mode:
+        if args.safe_mode:  # safe-mode 옵션이 켜져 있으면 API 키와 이메일 주소를 마스킹
             changes = {name: mask(value) for name, value in changes.items()}
         print("[INFO] 변경 파일 목록\n" + changes["status"].rstrip("\n"), file=sys.stderr)
         print(render(args.command, request_draft(args, changes, key)))
