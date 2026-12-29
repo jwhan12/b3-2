@@ -8,9 +8,9 @@ class DraftError(Exception):
 
 
 def mask(text):
-    text = re.sub(r"sk-[A-Za-z0-9_-]{12,}", "[API_KEY]", text)
+    text = re.sub(r"sk-[A-Za-z0-9_-]{12,}", "[API_KEY]", text)  # 12개 이상의 영숫자와 특수문자로 구성된 키를 [API_KEY]로 마스킹
     text = re.sub(
         r"""(?i)(\b(?:[\w-]*api[_-]?key|access[_-]?token)\b["']?\s*[:=]\s*["']?)[^\s"',;#}]+""",
         r"\1[API_KEY]", text,
     )
-    return re.sub(r"[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL]", text)
+    return re.sub(r"[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL]", text)  # 이메일 주소 패턴과 일치하는 문자열을 [EMAIL]로 교체
