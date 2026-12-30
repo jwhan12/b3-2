@@ -37,7 +37,7 @@ def build_prompt(command):  # AI 모델에게 전달할 프롬프트 구성
         "배열 항목에는 불릿 기호를 붙이지 않는다. 다음 필드별 지시를 적용한다.\n"
         + FIELDS[command]  # command 값에 따라 commit 또는 PR 값 가져옴
     )
-    if command == "pr":
+    if command == "pr":  # AI가 출력 구조를 더 정확하게 이해하도록 JSON 예시 추가
         prompt += (
             "\npr_title, why, what, how_to_test를 정확히 이 이름으로 하나의 최상위 JSON 객체에 넣는다. "
             "pr_title은 공백 이외의 문자가 있는 문자열이어야 한다. "
@@ -49,17 +49,17 @@ def build_prompt(command):  # AI 모델에게 전달할 프롬프트 구성
     return prompt
 
 
-def line(value, field):
+def line(value, field):  # object가 문자열인지 확인하고 공백 제거
     if not isinstance(value, str) or not value.strip():
         raise DraftError(f"초안의 {field} 항목에 텍스트가 필요합니다.")
     return " ".join(value.split())
 
 
-def title_line(draft, field, limit):
+def title_line(draft, field, limit):  # 제목 필드의 문자열 길이를 제한하고 공백 제거
     return line(draft.get(field), field)[:limit].rstrip()
 
 
-def fit_commit_bullet(content):
+def fit_commit_bullet(content):  # 커밋 본문 불릿의 길이를 제한하고 단어나 백틱 안의 파일명을 자르지 않도록 처리
     """접두사를 포함해 100자에 맞추되 단어나 백틱 안의 파일명을 자르지 않는다."""
     budget = COMMIT_BULLET_LIMIT - len("- ")
     if len(content) <= budget:
@@ -67,14 +67,14 @@ def fit_commit_bullet(content):
     boundary = content.rfind(" ", 0, budget + 1)
     shortened = content[:boundary] if boundary >= 0 else ""
     remainder = content[len(shortened):]
-    # 파일명을 포함한 뒷부분을 잃거나 파일명만 남으면 초안을 거부한다.
+    # 파일명을 포함한 뒷부분을 잃거나 파일명만 남으면 초안을 거부
     description = re.sub(r"`[^`]*`[^\s]*", "", shortened)
     if "`" in remainder or not re.search(r"\w", description):
         raise DraftError("commit_body 불릿의 핵심 변경과 파일명을 100자 안에 담을 수 없습니다.")
     return shortened
 
 
-def bullets(draft, field, limit=None):
+def bullets(draft, field, limit=None):  # 본문 형식 검증 및 불릿 목록을 문자열로 반환
     items = draft.get(field)
     if not isinstance(items, list) or not items:
         raise DraftError(f"초안의 {field} 항목에 불릿이 필요합니다.")

@@ -3,8 +3,8 @@
 import re
 
 
-class DraftError(Exception):
-    """사용자가 터미널에서 확인할 수 있는 오류."""
+class DraftError(Exception):  # 개발자가 직접 정의한 사용자 정의 예외
+    """프로그램 실행 및 초안 생성 과정에서 발생하는 오류를 공통된 방식으로 전달하여 사용자가 터미널에서 확인할 수 있는 오류."""
 
 
 def mask(text):
