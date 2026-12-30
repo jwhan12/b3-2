@@ -1,6 +1,6 @@
 """Git 작업 트리의 변경 사항을 수집한다."""
 
-import subprocess  # Python 프로그램 안에서 외부 프로그램(git) 실행
+import subprocess  # Python 프로그램에서 운영체제 명령어 실행할 수 있게 해주는 모듈
 from pathlib import Path  # 파일과 디렉토리 경로
 
 from common import DraftError
